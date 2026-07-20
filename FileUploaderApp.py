@@ -396,20 +396,14 @@ class FileUploaderApp(QMainWindow):
         # 开始播放 - 不需要先设置 is_playing = False
         self.play_btn.setText("暂停")
         self.is_playing = True
+        
+        # 先高亮当前句子并滚动到中上区域，然后再开始朗读
+        self.clear_highlight()
+        self.highlight_sentence()
+        self.update_progress()
+        
         self.read_next_sentence()
 
-    # 新增：静音切换方法
-    # 删除以下重复的 toggle_mute 方法（第316-325行），保留第208-210行使用 AudioPlayer 的版本
-    # def toggle_mute(self):
-    #     """切换静音状态"""
-    #     self.is_muted = not self.is_muted
-    #     if self.is_muted:
-    #         self.original_volume = self.volume
-    #         self.volume = 0.0
-    #         self.mute_btn.setText("取消静音")
-    #     else:
-    #         self.volume = self.original_volume
-    #         self.mute_btn.setText("静音")
 
     def highlight_sentence(self):
         """高亮当前句子并自动滚动到中上区域"""
@@ -432,29 +426,39 @@ class FileUploaderApp(QMainWindow):
         if self.current_sentence_index < 0 or self.current_sentence_index >= len(self.sentences):
             return
         
-        # 获取当前句子的位置
+        # 获取当前句子起始位置的光标
         cursor = self.text_edit.textCursor()
         start_pos = self.sentence_positions[self.current_sentence_index]
         cursor.setPosition(start_pos)
         
-        # 获取光标在视图中的矩形位置
+        # 获取光标在视图中的矩形位置（相对于viewport）
         cursor_rect = self.text_edit.cursorRect(cursor)
         
-        # 获取文本框的可见区域
+        # 获取文本框viewport的矩形区域
         viewport_rect = self.text_edit.viewport().rect()
         
-        # 计算目标滚动位置：让句子位于视图的中上区域（约30%-40%高度处）
-        target_y = cursor_rect.top() - viewport_rect.height() * 0.35
+        # 计算句子顶部距离文本框上界的距离
+        sentence_top = cursor_rect.top()
+        
+        # 修改：目标改为中上区域，距离顶部约30%的视图高度
+        target_distance = viewport_rect.height() * 0.3
+        
+        # 计算需要滚动的距离：当前距离 - 目标距离
+        scroll_offset = sentence_top - target_distance
         
         # 获取垂直滚动条
         scroll_bar = self.text_edit.verticalScrollBar()
         
-        # 设置滚动位置（确保不超出范围）
+        # 计算新的滚动位置
+        current_scroll = scroll_bar.value()
+        new_scroll = current_scroll + scroll_offset
+        
+        # 确保滚动位置在有效范围内
         min_scroll = scroll_bar.minimum()
         max_scroll = scroll_bar.maximum()
-        scroll_value = max(min_scroll, min(target_y, max_scroll))
+        new_scroll = max(min_scroll, min(new_scroll, max_scroll))
         
-        scroll_bar.setValue(int(scroll_value))
+        scroll_bar.setValue(int(new_scroll))
     
     def on_sentence_finished(self):
         """句子朗读完成后的回调"""
